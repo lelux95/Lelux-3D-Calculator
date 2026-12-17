@@ -41,10 +41,12 @@ section{margin-top:28px}.row{display:flex;gap:10px;align-items:center;flex-wrap:
 .set{display:grid;grid-template-columns:24px repeat(2,minmax(0,1fr)) 52px;gap:8px;align-items:center;margin-top:8px}
 .set>b{color:var(--mut)}.u{position:relative}.u input{padding-right:38px;font-size:18px;font-weight:650}.u i{position:absolute;right:10px;top:50%;translate:0 -50%;font-style:normal;font-size:13px;color:var(--mut);pointer-events:none}
 .w2{grid-column:span 2}.ok{background:var(--bg);border:2px solid var(--link);padding:0;color:transparent;font-size:20px}.ok[aria-pressed=true]{background:var(--hot);border-color:var(--hot);color:#1d0905}
+.tre{display:grid;gap:14px;margin-top:18px}.tre button{display:flex;align-items:center;gap:20px;min-height:124px;padding:16px 22px;border-radius:18px;text-align:left}.tre svg{flex:none;width:72px;fill:none;stroke:var(--link);stroke-width:4;stroke-linecap:round;stroke-linejoin:round}.tre b{display:block;font-size:23px;font-stretch:112%}.tre small{font-size:15px;font-weight:400;color:var(--mut)}
+.rip{width:100%;margin-top:18px}.back{background:none;padding:0;min-height:44px;margin:-14px 0 2px;color:#fff}.chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
 .bici{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}.bici .u input{padding-right:48px;margin-top:0}.bici .u{margin-top:3px}
 .g3{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;margin-top:8px;align-items:end}
 .bars{display:grid;gap:6px;margin-top:14px}.bars div{display:grid;grid-template-columns:62px minmax(0,1fr) 78px;gap:10px;align-items:center;font-size:14px}.bars i{display:block;height:20px;border-radius:5px;background:var(--blue)}.bars div:last-child i{background:var(--hot)}.bars b{text-align:right}
-nav{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1.5px solid var(--line);padding:6px 12px calc(6px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;z-index:2}
+nav{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1.5px solid var(--line);padding:6px 12px calc(6px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;z-index:2}
 nav button{background:none}nav [aria-current=page]{background:var(--blue);color:#fff}
 #rest{position:fixed;inset:auto 0 calc(58px + env(safe-area-inset-bottom,0px));background:var(--blue);color:#fff;padding:10px 18px;z-index:3;display:flex;gap:10px;align-items:center}
 #rest b{font-size:32px;font-stretch:120%;flex:1;font-variant-numeric:tabular-nums}#rest button{background:#1636ab}
@@ -54,6 +56,6 @@ nav button{background:none}nav [aria-current=page]{background:var(--blue);color:
 <main id="app"></main>
 <div id="rest" hidden><span>Recupero</span><b id="sec" role="timer"></b><button data-do="plus">+15 s</button><button data-do="skip">Salta</button></div>
 <div id="msg" role="status" hidden></div>
-<nav aria-label="Sezioni" hidden><button data-do="tab" data-v="oggi">Allenati</button><button data-do="tab" data-v="schede">Schede</button><button data-do="tab" data-v="storico">Storico</button></nav>
+<nav aria-label="Sezioni" hidden><button data-do="tab" data-v="oggi">Allenati</button><button data-do="tab" data-v="storico">Storico</button></nav>
 <datalist id="nomi"></datalist>
-<script type="module" src="app.js?v=2"></script></body></html>
+<script type="module" src="app.js?v=3"></script></body></html>
