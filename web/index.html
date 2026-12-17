@@ -1,157 +1,58 @@
 <!DOCTYPE html>
-<html lang="it">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#121316">
+<html lang="it"><head><meta charset="utf-8">
+<title>Allenamenti a casa</title>
+<meta name="theme-color" content="#1b45d8">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Magazzino DS Lab</title>
+<meta name="apple-mobile-web-app-title" content="Allenamenti">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=5">
-</head>
-<body>
-<div id="app">
-  <!-- Accesso -->
-  <section id="login" class="screen hidden">
-    <div class="login-box">
-      <img src="icons/icon-192.png" alt="" class="login-logo">
-      <h1>Magazzino DS Lab</h1>
-      <p class="muted">Filamenti, bobine e lista della spesa, sempre aggiornati su tutti i vostri telefoni.</p>
-      <button id="btn-login" class="btn primary big">Accedi con Google</button>
-      <p id="login-error" class="error"></p>
-    </div>
-  </section>
-
-  <!-- App -->
-  <section id="main" class="screen hidden">
-    <header class="topbar">
-      <div>
-        <div class="title">Magazzino DS Lab</div>
-        <div id="sync" class="muted small">Sincronizzazione…</div>
-      </div>
-      <button id="btn-account" class="avatar" title="Account"></button>
-    </header>
-
-    <nav class="tabs">
-      <button data-tab="stock" class="tab active">Magazzino</button>
-      <button data-tab="buy" class="tab">Da comprare <span id="buy-count" class="badge hidden">0</span></button>
-    </nav>
-
-    <!-- Magazzino -->
-    <div id="tab-stock" class="tabpage">
-      <div class="stats" id="stats"></div>
-      <div class="search">
-        <input id="q" type="search" placeholder="Cerca colore, marca o tipo…" autocomplete="off">
-      </div>
-      <div class="chips" id="chips-type"></div>
-      <div class="chips" id="chips-brand"></div>
-      <div id="list" class="list"></div>
-      <p id="empty" class="muted center hidden"></p>
-    </div>
-
-    <!-- Da comprare -->
-    <div id="tab-buy" class="tabpage hidden">
-      <p class="muted small pad">Colori con bobine piene sotto la scorta minima. Imposta la scorta minima modificando un filamento.</p>
-      <div id="buy-list" class="list"></div>
-      <p id="buy-empty" class="muted center hidden">Tutto in ordine: nessun colore sotto scorta 🎉</p>
-      <button id="btn-share-buy" class="btn ghost full hidden">Condividi la lista</button>
-    </div>
-
-    <button id="fab" class="fab" aria-label="Aggiungi filamento">＋</button>
-  </section>
-</div>
-
-<!-- Scheda filamento -->
-<dialog id="dlg">
-  <form id="form" method="dialog">
-    <h2 id="dlg-title">Nuovo filamento</h2>
-    <label>Marca
-      <input name="marca" list="dl-marche" required placeholder="Es. Bambu Lab">
-    </label>
-    <label>Tipo
-      <input name="tipo" list="dl-tipi" required placeholder="Es. PLA Matte">
-    </label>
-    <div class="row">
-      <label class="grow">Colore
-        <input name="colore" required placeholder="Es. Verde Bosco">
-      </label>
-      <label class="color-pick">Tinta
-        <input name="hex" type="color" value="#ff8a3d">
-      </label>
-    </div>
-    <div class="palette" id="palette"></div>
-    <div class="row">
-      <label class="grow">Bobine piene
-        <input name="bobine" type="number" inputmode="numeric" min="0" step="1" value="1">
-      </label>
-      <label class="grow">Scorta minima
-        <input name="scorta" type="number" inputmode="numeric" min="0" step="1" value="0">
-      </label>
-    </div>
-    <div class="row">
-      <label class="grow">Bobina aperta (g)
-        <input name="aperta" type="number" inputmode="numeric" min="0" step="1" placeholder="nessuna">
-      </label>
-      <label class="grow">Peso bobina (g)
-        <input name="peso" type="number" inputmode="numeric" min="1" step="1" value="1000">
-      </label>
-    </div>
-    <label>Note
-      <input name="note" placeholder="Es. con bobina in cartone, ricarica AMS">
-    </label>
-    <p class="muted small" id="dlg-meta"></p>
-    <div class="dlg-actions">
-      <button type="button" id="btn-delete" class="btn danger hidden">Elimina</button>
-      <span class="grow"></span>
-      <button type="button" id="btn-cancel" class="btn ghost">Annulla</button>
-      <button type="submit" id="btn-save" class="btn primary">Salva</button>
-    </div>
-  </form>
-</dialog>
-
-<!-- Bobina aperta -->
-<dialog id="dlg-open">
-  <form id="form-open" method="dialog">
-    <h2 id="open-title">Bobina aperta</h2>
-    <p class="muted small" id="open-sub"></p>
-    <label>Grammi rimasti (stima)
-      <input name="g" type="number" inputmode="numeric" min="0" step="1">
-    </label>
-    <input id="open-range" type="range" min="0" max="1000" step="10">
-    <div class="quick" id="open-quick"></div>
-    <div class="dlg-actions wrap">
-      <button type="button" id="btn-open-new" class="btn ghost">Apri bobina nuova</button>
-      <button type="button" id="btn-open-done" class="btn ghost">Finita</button>
-      <span class="grow"></span>
-      <button type="button" id="btn-open-cancel" class="btn ghost">Annulla</button>
-      <button type="submit" class="btn primary">Salva</button>
-    </div>
-  </form>
-</dialog>
-
-<!-- Account -->
-<dialog id="dlg-account">
-  <div class="account">
-    <h2>Account</h2>
-    <p id="acc-email" class="muted"></p>
-    <label class="switch-row">Tema chiaro
-      <input type="checkbox" id="theme-light">
-    </label>
-    <div class="dlg-actions">
-      <button type="button" id="btn-logout" class="btn danger">Esci</button>
-      <span class="grow"></span>
-      <button type="button" id="btn-acc-close" class="btn primary">Chiudi</button>
-    </div>
-  </div>
-</dialog>
-
-<datalist id="dl-marche"></datalist>
-<datalist id="dl-tipi"></datalist>
-<div id="toast" class="toast hidden"></div>
-
-<script type="module" src="app.js?v=5"></script>
-</body>
-</html>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1226);--ink:light-dark(#10142b,#f1f3ff);--soft:light-dark(#e9edff,#1c2342);--mut:light-dark(#555b78,#aab1d3);--blue:light-dark(#1b45d8,#2348cf);--link:light-dark(#1b45d8,#a9bbff);--hot:#ff6b57;--line:light-dark(#cdd4f2,#343d68)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,p{margin:0}h1,h2{font-stretch:118%;font-weight:750;line-height:1.08}h1{font-size:32px}h2{font-size:23px}h3{font-size:18px;overflow-wrap:anywhere}
+button,input,select{font:inherit;color:inherit;min-height:44px;border-radius:10px;border:0}
+button{background:var(--soft);font-weight:650;padding:8px 16px;cursor:pointer}
+button.go{background:var(--hot);color:#1d0905}button.txt{background:none;color:var(--link);padding-inline:6px}
+button:disabled{opacity:.55}
+input,select{width:100%;background:var(--bg);border:1.5px solid var(--line);padding:6px 10px}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+label{display:block;font-size:14px;color:var(--mut)}label input,label select{color:var(--ink);font-size:16px;margin-top:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+main{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+.in{max-width:760px;margin:auto;padding-inline:18px}
+.top{background:var(--blue);color:#fff;position:relative;overflow:hidden;padding-block:26px 28px}
+.top .in{position:relative}.top p{color:#dfe6ff;margin-top:6px}
+.top svg{position:absolute;right:-26px;top:10px;width:160px}
+.big{font-size:88px;font-weight:800;font-stretch:125%;line-height:.95;margin-top:18px}
+.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-top:20px}
+.days span{height:46px;border-radius:10px;background:#1636ab;display:grid;place-items:center;font-weight:700;color:#dfe6ff}
+.days .on{background:var(--hot);color:#1d0905}.days .now{box-shadow:inset 0 0 0 2px #fff}
+section{margin-top:28px}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.row>.gr{flex:1 1 150px}
+.item{border-top:1.5px solid var(--line);padding:14px 0}.item p,.mut{color:var(--mut);font-size:15px}
+.list{margin-top:12px}.acts{margin-top:18px;display:grid;gap:10px}
+.ex{background:var(--soft);border-radius:16px;padding:16px;margin-top:14px}.ex button:not(.go,.txt,.ok){background:var(--bg)}
+.set{display:grid;grid-template-columns:24px repeat(2,minmax(0,1fr)) 52px;gap:8px;align-items:center;margin-top:8px}
+.set>b{color:var(--mut)}.u{position:relative}.u input{padding-right:38px;font-size:18px;font-weight:650}.u i{position:absolute;right:10px;top:50%;translate:0 -50%;font-style:normal;font-size:13px;color:var(--mut);pointer-events:none}
+.w2{grid-column:span 2}.ok{background:var(--bg);border:2px solid var(--link);padding:0;color:transparent;font-size:20px}.ok[aria-pressed=true]{background:var(--hot);border-color:var(--hot);color:#1d0905}
+.g3{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;margin-top:8px;align-items:end}
+.bars{display:grid;gap:6px;margin-top:14px}.bars div{display:grid;grid-template-columns:62px minmax(0,1fr) 64px;gap:10px;align-items:center;font-size:14px}.bars i{display:block;height:20px;border-radius:5px;background:var(--blue)}.bars div:last-child i{background:var(--hot)}.bars b{text-align:right}
+nav{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1.5px solid var(--line);padding:6px 12px calc(6px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;z-index:2}
+nav button{background:none}nav [aria-current=page]{background:var(--blue);color:#fff}
+#rest{position:fixed;inset:auto 0 calc(58px + env(safe-area-inset-bottom,0px));background:var(--blue);color:#fff;padding:10px 18px;z-index:3;display:flex;gap:10px;align-items:center}
+#rest b{font-size:32px;font-stretch:120%;flex:1;font-variant-numeric:tabular-nums}#rest button{background:#1636ab}
+#msg{position:fixed;left:16px;right:16px;top:14px;margin:auto;max-width:480px;background:var(--ink);color:var(--bg);border-radius:12px;padding:12px 16px;z-index:5}
+[hidden]{display:none!important}
+</style>
+<main id="app"></main>
+<div id="rest" hidden><span>Recupero</span><b id="sec" role="timer"></b><button data-do="plus">+15 s</button><button data-do="skip">Salta</button></div>
+<div id="msg" role="status" hidden></div>
+<nav aria-label="Sezioni" hidden><button data-do="tab" data-v="oggi">Allenati</button><button data-do="tab" data-v="schede">Schede</button><button data-do="tab" data-v="storico">Storico</button></nav>
+<datalist id="nomi"></datalist>
+<script type="module" src="app.js?v=1"></script></body></html>

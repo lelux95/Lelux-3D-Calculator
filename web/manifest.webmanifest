@@ -1,13 +1,13 @@
 {
-  "name": "Magazzino DS Lab",
-  "short_name": "Magazzino",
-  "description": "Magazzino filamenti per la stampa 3D, condiviso e sincronizzato",
+  "name": "Allenamenti a casa",
+  "short_name": "Allenamenti",
+  "description": "Schede, allenamento guidato, diario e progressi",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#121316",
-  "theme_color": "#121316",
+  "background_color": "#1b45d8",
+  "theme_color": "#1b45d8",
   "lang": "it",
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
