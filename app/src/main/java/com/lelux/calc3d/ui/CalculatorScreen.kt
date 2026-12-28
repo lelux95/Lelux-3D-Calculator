@@ -111,7 +111,7 @@ fun CalculatorScreen(vm: AppViewModel) {
                     fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    if (quote.number.isBlank()) "${quote.parts.size} pezzi" else "${quote.status.label} · ${quote.parts.size} pezzi",
+                    (if (quote.number.isBlank()) "" else "${quote.status.label} · ") + if (quote.parts.size == 1) "1 pezzo" else "${quote.parts.size} pezzi",
                     color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
                 )
             }
