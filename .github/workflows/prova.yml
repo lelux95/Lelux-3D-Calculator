@@ -6,16 +6,36 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
       - uses: android-actions/setup-android@v3
         with: { packages: 'platform-tools platforms;android-35 build-tools;35.0.0' }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.11.1' }
-      - run: gradle testDebugUnitTest --no-daemon --continue 2>&1 | tee build.log
+      - run: gradle assembleRelease assembleDebug assembleDebugAndroidTest --no-daemon 2>&1 | tee build.log
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          git show origin/build-output:Lelux3DCalculator.apk > /tmp/old.apk
+          cat > /tmp/p.sh <<'X'
+          mkdir -p /tmp/out/shots
+          {
+          echo VECCHIA; adb install /tmp/old.apk; adb shell dumpsys package com.lelux.calc3d | grep versionName
+          echo NUOVA; adb install -r app/build/outputs/apk/release/app-release.apk; adb shell dumpsys package com.lelux.calc3d | grep versionName
+          adb shell am start -W -n com.lelux.calc3d/.ui.MainActivity; sleep 5; adb shell pidof com.lelux.calc3d; adb logcat -d | grep -A15 'FATAL EXCEPTION'
+          adb uninstall com.lelux.calc3d
+          adb install app/build/outputs/apk/debug/app-debug.apk; adb install app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          adb shell am instrument -w com.lelux.calc3d.test/androidx.test.runner.AndroidJUnitRunner
+          } > /tmp/out/log.txt 2>&1
+          for f in $(adb shell ls /sdcard/Download | tr -d '\r'); do adb pull /sdcard/Download/$f /tmp/out/shots/; done
+          true
+          X
+      - uses: reactivecircus/android-emulator-runner@v2
+        with: { api-level: 34, arch: x86_64, target: google_apis, profile: pixel_6, disable-animations: true, script: bash /tmp/p.sh }
       - if: always()
         run: |
-          mkdir -p /tmp/out; cp -r app/build/shots app/build/test-results /tmp/out/ || true; tail -c 200000 build.log > /tmp/out/build.log
+          mkdir -p /tmp/out; tail -c 100000 build.log > /tmp/out/build.log
           git config user.name x; git config user.email x@x
-          git checkout -q --orphan o; git rm -rfq . ; cp -r /tmp/out/* .; git add -f shots test-results build.log || git add build.log
+          git checkout -q --orphan o; git rm -rfq . ; cp -r /tmp/out/* .; git add -f shots log.txt build.log || git add -f build.log
           git commit -qm out; git push -f origin HEAD:prova-output
