@@ -37,6 +37,8 @@ class ProvaTest {
         r.onAllNodesWithText(t, substring = sub).onLast().performClick()
     }
     private fun type(label: String, v: String, i: Int = 0) { r.onAllNodesWithText(label)[i].let { n -> runCatching { n.performScrollTo() }; n.performTextReplacement(v) } }
+    private fun calm() = listOf("Ordine registrato", "Aggiunto:", "salvato nello").forEach { t ->
+        r.waitUntil(30000) { r.onAllNodesWithText(t, substring = true).fetchSemanticsNodes().isEmpty() } }
     private fun tapIn(t: String) = r.onNodeWithText(t).performScrollTo().performClick()
 
     @Test fun calcoli() {
@@ -94,7 +96,7 @@ class ProvaTest {
         r.onAllNodes(hasText("PLA Silk · Oro") and hasClickAction()).onFirst().performClick(); shot("4-riga-ordine"); tap("Annulla")
         tap("Pezzi 1"); r.onNodeWithContentDescription("Prezzo fisso").performClick()
         type("Prezzo per il cliente (€)", "5"); shot("5-prezzo-pezzo"); tap("Salva"); shot("6-pezzi")
-        tap("Portachiavi")
+        tap("Portachiavi"); Thread.sleep(500); calm(); calm()
         r.onNodeWithText("Prezzo fisso 5,00 € a pezzo", substring = true).performScrollTo(); shot("7-calcolo")
         tapIn("Prezzo"); type("Prezzo totale per il cliente", "1"); r.onNodeWithText("Composizione del prezzo").performScrollTo(); shot("8-sotto-costo")
         r.onNodeWithText("Sotto costo: con questo", substring = true).assertExists()
@@ -102,6 +104,7 @@ class ProvaTest {
         type("Prezzo totale per il cliente", "12,5"); r.onNodeWithText("Composizione del prezzo").performScrollTo(); shot("9-prezzo")
         r.onAllNodesWithText("Salva").onLast().performScrollTo().performClick(); r.waitForIdle()
         Repository(ctx).data.value.quotes.last().let { assertEquals(12.5, it.savedPrice, 1e-9); assertEquals(12.5, it.manualPrice!!, 1e-9) }
+        Thread.sleep(500); calm()
         r.onAllNodesWithText("Prezzo fisso", substring = true).onFirst().performScrollTo().performClick(); shot("10-dialogo"); tap("Togli prezzo fisso")
         tapIn("Ricarico %"); r.onNodeWithText("Composizione del prezzo").performScrollTo(); shot("11-ricarico")
         r.onAllNodesWithContentDescription("Modifica").onFirst().performScrollTo().performClick()
