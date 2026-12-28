@@ -93,7 +93,7 @@ private fun SmartImport(vm: AppViewModel, onPickFile: () -> Unit, onOpenCatalog:
         style = MaterialTheme.typography.bodySmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         BigAction("Dallo slicer", "file 3D o G-code", Modifier.weight(1f), onPickFile)
-        BigAction("Dal catalogo", "${data.catalog.size} pezzi salvati", Modifier.weight(1f), onOpenCatalog)
+        BigAction("Pezzi salvati", "${data.catalog.size} disponibili", Modifier.weight(1f), onOpenCatalog)
     }
     if (data.catalog.isNotEmpty()) {
         Spacer(Modifier.height(2.dp))
@@ -170,8 +170,8 @@ private fun ManualForm(vm: AppViewModel) {
         IntField("Qtà per piatto", m.piecesPerPlate, { v -> set { it.copy(piecesPerPlate = v.coerceAtLeast(1)) } }, Modifier.weight(1f))
     }
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        OutlinedButton(onClick = { showCatalog = true }, Modifier.weight(1f)) { Text("Importa dal catalogo", maxLines = 1) }
-        OutlinedButton(onClick = { vm.manualToCatalog() }, Modifier.weight(1f)) { Text("Salva nel catalogo", maxLines = 1) }
+        OutlinedButton(onClick = { showCatalog = true }, Modifier.weight(1f)) { Text("Usa pezzo salvato", maxLines = 1) }
+        OutlinedButton(onClick = { vm.manualToCatalog() }, Modifier.weight(1f)) { Text("Salva il pezzo", maxLines = 1) }
     }
     Button(onClick = { vm.addManual() }, Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(16.dp)) {
         Text("Aggiungi al calcolatore", fontWeight = FontWeight.Bold)
@@ -257,7 +257,7 @@ fun ImportedConfirm(vm: AppViewModel) {
                         Text(
                             when {
                                 p.source == PartSource.ESTIMATE -> "Stima dalla geometria"
-                                missing.isNotEmpty() -> "${missing.size} filamenti non in magazzino"
+                                missing.isNotEmpty() -> "${missing.size} filamenti non registrati"
                                 else -> "Dati esatti, filamenti abbinati"
                             },
                             style = MaterialTheme.typography.labelSmall,

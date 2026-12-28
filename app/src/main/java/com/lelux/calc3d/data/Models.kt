@@ -44,6 +44,21 @@ data class Printer(
     val avgVolumetricSpeed: Double = 8.0,
 )
 
+/** Un acquisto di un filamento. La spesa e' il totale pagato, spedizione compresa. */
+@Serializable
+data class Purchase(
+    val id: String = newId(),
+    /** Giorno dell'acquisto, come numero di giorni dal 1/1/1970 */
+    val day: Long = java.time.LocalDate.now().toEpochDay(),
+    val spools: Int = 1,
+    val spoolKg: Double = 1.0,
+    val totalPaid: Double = 0.0,
+    val shop: String = "",
+) {
+    val totalKg: Double get() = spools * spoolKg
+    val pricePerKg: Double get() = if (totalKg > 0) totalPaid / totalKg else 0.0
+}
+
 @Serializable
 data class Filament(
     val id: String = newId(),
@@ -51,9 +66,20 @@ data class Filament(
     val type: String = "PLA",
     val colorName: String = "",
     val colorHex: String = "#FFFFFF",
+    /** Prezzo usato nei preventivi: quello dell'ultimo acquisto, o inserito a mano se non ce ne sono */
     val pricePerKg: Double = 20.0,
     val density: Double = 1.24,
+    val purchases: List<Purchase> = emptyList(),
 ) {
+    /** Acquisti dal piu' recente; a parita' di data vale l'ultimo inserito. */
+    val purchasesByDate: List<Purchase> get() = purchases.asReversed().sortedByDescending { it.day }
+    val lastPurchase: Purchase? get() = purchasesByDate.firstOrNull()
+
+    /** Aggiorna gli acquisti e, di conseguenza, il prezzo al kg dei preventivi. */
+    fun withPurchases(list: List<Purchase>): Filament = copy(purchases = list).let { f ->
+        f.copy(pricePerKg = f.lastPurchase?.pricePerKg?.takeIf { it > 0 } ?: pricePerKg)
+    }
+
     val label: String
         get() = listOf(type, brand, colorName).filter { it.isNotBlank() }.joinToString(" · ")
 }
@@ -69,7 +95,7 @@ data class SalesChannel(
 @Serializable
 data class FilamentUsage(
     val filamentId: String? = null,
-    /** Tipo e colore letti dal file, usati per abbinare il filamento del magazzino */
+    /** Tipo e colore letti dal file, usati per abbinare il filamento del catalogo */
     val type: String = "PLA",
     val colorHex: String = "#FFFFFF",
     val grams: Double = 0.0,
@@ -130,6 +156,8 @@ data class Quote(
     val savedPrice: Double = 0.0,
     val savedCost: Double = 0.0,
     val savedProfit: Double = 0.0,
+    /** Prezzi al kg al momento del salvataggio: i nuovi acquisti non cambiano i preventivi gia' fatti */
+    val filamentPrices: Map<String, Double> = emptyMap(),
 )
 
 @Serializable

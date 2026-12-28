@@ -349,9 +349,9 @@ fun CatalogPicker(vm: AppViewModel, onPick: (Part) -> Unit, onDismiss: () -> Uni
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = { TextButton(onClick = onDismiss) { Text("Chiudi") } },
-        title = { Text("Catalogo pezzi") },
+        title = { Text("Pezzi salvati") },
         text = {
-            if (data.catalog.isEmpty()) Text("Il catalogo è vuoto. Quando aggiungi un pezzo, spunta \"Salva anche nel catalogo\" per ritrovarlo qui.")
+            if (data.catalog.isEmpty()) Text("Nessun pezzo salvato. Quando aggiungi un pezzo, spunta \"Salva anche nei pezzi salvati\" per ritrovarlo qui.")
             else LazyColumn(Modifier.heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(data.catalog, key = { it.id }) { c ->
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onPick(c.part); onDismiss() }.padding(6.dp),

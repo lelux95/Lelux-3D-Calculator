@@ -166,7 +166,7 @@ fun Onboarding(vm: AppViewModel, onDone: () -> Unit) {
                 }
                 3 -> {
                     Text("Filamenti", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                    Text("Seleziona i materiali che usi e controlla il prezzo al kg. Colori e marche le aggiungi poi dal Magazzino.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Seleziona i materiali che usi e controlla il prezzo al kg. Colori e marche le aggiungi poi dalla sezione Filamenti.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     fils.forEachIndexed { i, f ->
                         Row(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceContainer).padding(start = 4.dp, end = 10.dp, top = 4.dp, bottom = 4.dp),

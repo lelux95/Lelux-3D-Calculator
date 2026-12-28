@@ -28,7 +28,7 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -55,34 +55,46 @@ fun StockScreen(vm: AppViewModel, openInCalculator: () -> Unit) {
     val data by vm.data.collectAsState()
     var tab by remember { mutableIntStateOf(0) }
     var editFil by remember { mutableStateOf<Filament?>(null) }
+    var detailId by remember { mutableStateOf<String?>(null) }
+    var purchaseEdit by remember { mutableStateOf<PurchaseEdit?>(null) }
+    var search by remember { mutableStateOf("") }
     var editPrinter by remember { mutableStateOf<Printer?>(null) }
     var confirmDelete by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            Text("Magazzino", Modifier.padding(start = 16.dp, top = 16.dp, bottom = 8.dp), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            PrimaryTabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.background) {
-                Tab(tab == 0, { tab = 0 }, text = { Text("Filamenti ${data.filaments.size}") })
-                Tab(tab == 1, { tab = 1 }, text = { Text("Stampanti ${data.printers.size}") })
-                Tab(tab == 2, { tab = 2 }, text = { Text("Catalogo ${data.catalog.size}") })
+            Text("Filamenti", Modifier.padding(start = 16.dp, top = 16.dp, bottom = 8.dp), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            PrimaryScrollableTabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.background, edgePadding = 8.dp) {
+                Tab(tab == 0, { tab = 0 }, text = { Text("Catalogo ${data.filaments.size}") })
+                Tab(tab == 1, { tab = 1 }, text = { Text("Acquisti ${data.filaments.sumOf { it.purchases.size }}") })
+                Tab(tab == 2, { tab = 2 }, text = { Text("Stampanti ${data.printers.size}") })
+                Tab(tab == 3, { tab = 3 }, text = { Text("Pezzi ${data.catalog.size}") })
             }
-            LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (tab == 1) PurchaseHistory(data.filaments, onEdit = { e -> purchaseEdit = PurchaseEdit(e.filament.id, e.purchase) })
+            else LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 item { Spacer(Modifier.size(4.dp)) }
                 when (tab) {
                     0 -> {
-                        val groups = data.filaments.sortedWith(compareBy({ it.type }, { it.brand }, { it.colorName }))
+                        if (data.filaments.size > 6) item {
+                            TextIn("Cerca", search, { search = it }, placeholder = "Marca, tipo o colore")
+                        }
+                        val words = search.trim().split(" ").filter { it.isNotBlank() }
+                        val groups = data.filaments.filter { f -> words.all { f.label.contains(it, ignoreCase = true) } }.sortedWith(compareBy({ it.type }, { it.brand }, { it.colorName }))
                         items(groups, key = { it.id }) { f ->
                             ListRow(
                                 leading = { ColorDot(f.colorHex, 28.dp) },
                                 title = listOf(f.type, f.colorName).filter { it.isNotBlank() }.joinToString(" · "),
-                                sub = listOf(f.brand, "${Fmt.num(f.pricePerKg)} €/kg", "densità ${Fmt.num(f.density)}").filter { it.isNotBlank() }.joinToString(" · "),
-                                onClick = { editFil = f },
-                                onDelete = { confirmDelete = "Eliminare ${f.label}?" to { vm.repo.deleteFilament(f.id) } },
+                                sub = listOf(
+                                    f.brand, "${Fmt.euro(f.pricePerKg)}/kg",
+                                    f.lastPurchase?.let { "ultimo ${Fmt.day(it.day)}" } ?: "nessun acquisto",
+                                ).filter { it.isNotBlank() }.joinToString(" · "),
+                                onClick = { detailId = f.id },
+                                onDelete = null,
                             )
                         }
-                        if (data.filaments.isEmpty()) item { Empty("Nessun filamento. Aggiungi le bobine che usi con il loro prezzo al kg.") }
+                        if (data.filaments.isEmpty()) item { Empty("Nessun filamento. Aggiungi quelli che hai comprato e registra i loro acquisti.") }
                     }
-                    1 -> {
+                    2 -> {
                         items(data.printers, key = { it.id }) { p ->
                             ListRow(
                                 leading = null,
@@ -104,27 +116,56 @@ fun StockScreen(vm: AppViewModel, openInCalculator: () -> Unit) {
                                 title = c.part.name,
                                 sub = "${Fmt.grams(c.part.totalGrams)} · ${Fmt.duration(c.part.printSeconds)} · salvato il ${Fmt.date(c.savedAt)}",
                                 onClick = { vm.addFromCatalog(c.part); openInCalculator() },
-                                onDelete = { confirmDelete = "Togliere ${c.part.name} dal catalogo?" to { vm.repo.deleteCatalog(c.id) } },
+                                onDelete = { confirmDelete = "Togliere ${c.part.name} dai pezzi salvati?" to { vm.repo.deleteCatalog(c.id) } },
                             )
                         }
-                        if (data.catalog.isEmpty()) item { Empty("Il catalogo raccoglie i pezzi che stampi spesso. Quando aggiungi un pezzo spunta \"Salva anche nel catalogo\".") }
+                        if (data.catalog.isEmpty()) item { Empty("Qui trovi i pezzi che stampi spesso. Quando aggiungi un pezzo spunta \"Salva anche nei pezzi salvati\".") }
                         else item { Text("Tocca un pezzo per aggiungerlo al preventivo aperto.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
                 }
                 item { Spacer(Modifier.size(88.dp)) }
             }
         }
-        if (tab < 2) {
+        if (tab < 3) {
             ExtendedFloatingActionButton(
-                onClick = { if (tab == 0) editFil = Filament(colorName = "Bianco") else editPrinter = Printer(name = "Nuova stampante") },
+                onClick = {
+                    when (tab) {
+                        0 -> editFil = Filament(colorName = "Bianco")
+                        1 -> purchaseEdit = PurchaseEdit(null, null)
+                        else -> editPrinter = Printer(name = "Nuova stampante")
+                    }
+                },
                 icon = { Icon(Icons.Filled.Add, null) },
-                text = { Text(if (tab == 0) "Filamento" else "Stampante") },
+                text = { Text(listOf("Filamento", "Acquisto", "Stampante")[tab]) },
                 modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
             )
         }
     }
 
-    editFil?.let { f -> FilamentDialog(f, onSave = { vm.repo.upsertFilament(it) }, onDismiss = { editFil = null }) }
+    detailId?.let { id ->
+        val f = data.filaments.firstOrNull { it.id == id }
+        if (f == null) detailId = null
+        else FilamentDetail(
+            f,
+            onEdit = { editFil = f },
+            onDelete = {
+                val n = f.purchases.size
+                confirmDelete = "Eliminare ${f.label}?" + (if (n > 0) " Verranno eliminati anche i suoi acquisti ($n)." else "") to { detailId = null; vm.repo.deleteFilament(f.id) }
+            },
+            onAddPurchase = { purchaseEdit = PurchaseEdit(f.id, null) },
+            onEditPurchase = { p -> purchaseEdit = PurchaseEdit(f.id, p) },
+            onDismiss = { detailId = null },
+        )
+    }
+    editFil?.let { f ->
+        FilamentDialog(f, onSave = {
+            val isNew = data.filaments.none { x -> x.id == it.id }
+            vm.repo.upsertFilament(it)
+            // Un filamento nuovo si registra di solito perche' lo si e' comprato
+            if (isNew) { detailId = it.id; purchaseEdit = PurchaseEdit(it.id, null) }
+        }, onDismiss = { editFil = null })
+    }
+    purchaseEdit?.let { e -> PurchaseDialog(vm, e, onDismiss = { purchaseEdit = null }) }
     editPrinter?.let { p ->
         PrinterDialog(p, isDefault = data.settings.defaultPrinterId == p.id,
             onSave = { np, def ->
@@ -181,9 +222,14 @@ fun FilamentDialog(initial: Filament, onSave: (Filament) -> Unit, onDismiss: () 
                 }
                 TextIn("Codice colore", f.colorHex, { f = f.copy(colorHex = it) }, placeholder = "#RRGGBB")
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    NumField("Prezzo", f.pricePerKg, { f = f.copy(pricePerKg = it) }, Modifier.weight(1f), suffix = "€/kg")
+                    if (f.purchases.isEmpty()) NumField("Prezzo", f.pricePerKg, { f = f.copy(pricePerKg = it) }, Modifier.weight(1f), suffix = "€/kg")
                     NumField("Densità", f.density, { f = f.copy(density = it) }, Modifier.weight(1f), suffix = "g/cm³")
                 }
+                Text(
+                    if (f.purchases.isEmpty()) "Il prezzo vale finché non registri un acquisto: poi si usa quello dell'ultimo."
+                    else "Prezzo nei preventivi: ${Fmt.euro(f.pricePerKg)}/kg, dall'ultimo acquisto.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         },
         confirmButton = { TextButton(onClick = { onSave(f.copy(colorHex = com.lelux.calc3d.io.ModelImporter.normalizeColor(f.colorHex))); onDismiss() }) { Text("Salva") } },

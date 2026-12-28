@@ -18,6 +18,8 @@ import com.lelux.calc3d.data.PartSource
 import com.lelux.calc3d.data.Quote
 import com.lelux.calc3d.data.QuoteStatus
 import com.lelux.calc3d.data.Repository
+import com.lelux.calc3d.data.asOf
+import com.lelux.calc3d.data.pricesFor
 import com.lelux.calc3d.io.ImportException
 import com.lelux.calc3d.io.ImportResult
 import com.lelux.calc3d.io.ModelImporter
@@ -103,7 +105,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val m = manual.value
         if (m.totalGrams <= 0 && m.printSeconds <= 0) { toast("Compila peso e tempo prima di salvare"); return }
         repo.addToCatalog(m.copy(id = com.lelux.calc3d.data.newId(), name = m.name.ifBlank { "Pezzo" }))
-        toast("Salvato nel catalogo")
+        toast("Salvato nei pezzi")
     }
 
     fun manualFromCatalog(p: Part) {
@@ -171,7 +173,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun commitPart(p: Part, alsoCatalog: Boolean) {
         val exists = draft.value.parts.any { it.id == p.id }
         draft.value = draft.value.copy(parts = if (exists) draft.value.parts.map { if (it.id == p.id) p else it } else draft.value.parts + p)
-        if (alsoCatalog) { repo.addToCatalog(p); toast("Salvato anche nel catalogo") }
+        if (alsoCatalog) { repo.addToCatalog(p); toast("Salvato anche nei pezzi") }
         lastImported.value = lastImported.value.map { if (it.id == p.id) p else it }
         editing.value = null
     }
@@ -208,7 +210,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return dr * dr + dg * dg + db * db
     }
 
-    /** Abbina un filamento del file al magazzino: stesso tipo, colore piu' vicino. */
+    /** Abbina un filamento del file al catalogo: stesso tipo, colore piu' vicino. */
     fun matchFilament(type: String, color: String): Filament? {
         val list = repo.data.value.filaments
         val sameType = list.filter { it.type.equals(type, true) }.ifEmpty {
@@ -318,7 +320,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val number = q.number.ifBlank { repo.takeQuoteNumber() }
         val r = CostEngine.compute(q.copy(number = number), repo.data.value)
         val title = q.title.ifBlank { q.parts.joinToString(" + ") { it.name } }
-        val saved = q.copy(number = number, title = title, savedPrice = r.price, savedCost = r.productionCost, savedProfit = r.profit)
+        val saved = q.copy(number = number, title = title, savedPrice = r.price, savedCost = r.productionCost, savedProfit = r.profit,
+            filamentPrices = repo.data.value.pricesFor(q))
         repo.upsertQuote(saved)
         draft.value = saved
         return saved
@@ -329,19 +332,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun duplicateQuote(q: Quote) {
         draft.value = q.copy(
             id = com.lelux.calc3d.data.newId(), number = "", createdAt = System.currentTimeMillis(),
-            status = QuoteStatus.DRAFT, parts = q.parts.map { it.copy(id = com.lelux.calc3d.data.newId()) },
+            status = QuoteStatus.DRAFT, filamentPrices = emptyMap(), parts = q.parts.map { it.copy(id = com.lelux.calc3d.data.newId()) },
         )
     }
 
     fun setStatus(q: Quote, s: QuoteStatus) { repo.upsertQuote(q.copy(status = s)) }
 
     suspend fun makePdf(q: Quote): File = withContext(Dispatchers.IO) {
-        val r = CostEngine.compute(q, repo.data.value)
+        val d = repo.data.value.asOf(q)
+        val r = CostEngine.compute(q, d)
         val safe = q.number.ifBlank { "bozza" }.replace(Regex("[^A-Za-z0-9_-]"), "_")
-        QuotePdf.create(q, r, repo.data.value, File(repo.sharedDir, "Preventivo_$safe.pdf"))
+        QuotePdf.create(q, r, d, File(repo.sharedDir, "Preventivo_$safe.pdf"))
     }
 
-    fun shareText(q: Quote): String = ShareText.build(q, CostEngine.compute(q, repo.data.value), repo.data.value)
+    fun shareText(q: Quote): String = repo.data.value.asOf(q).let { d -> ShareText.build(q, CostEngine.compute(q, d), d) }
 
     fun csvExport(): File {
         val d = repo.data.value

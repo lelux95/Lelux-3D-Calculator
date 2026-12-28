@@ -1,6 +1,7 @@
 package com.lelux.calc3d.data
 
 import android.content.Context
+import com.lelux.calc3d.calc.CostEngine
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
@@ -33,7 +34,7 @@ class Repository(private val context: Context) {
     val sharedDir: File get() = File(context.cacheDir, "shared").apply { mkdirs() }
 
     private fun load(): AppData = try {
-        if (file.exists()) json.decodeFromString<AppData>(file.readText()) else AppData()
+        if (file.exists()) json.decodeFromString<AppData>(file.readText()).freezeOldQuotes() else AppData()
     } catch (e: Exception) {
         // File danneggiato: lo conserva da parte e riparte da zero
         runCatching { file.copyTo(File(context.filesDir, "data-corrotto-${System.currentTimeMillis()}.json")) }
@@ -52,7 +53,7 @@ class Repository(private val context: Context) {
     fun exportJson(): String = json.encodeToString(_data.value)
 
     fun importJson(text: String): Boolean = try {
-        val d = json.decodeFromString<AppData>(text)
+        val d = json.decodeFromString<AppData>(text).freezeOldQuotes()
         update { d }
         true
     } catch (e: Exception) { false }
@@ -62,6 +63,12 @@ class Repository(private val context: Context) {
     fun deletePrinter(id: String) = update { d -> d.copy(printers = d.printers.filterNot { it.id == id }) }
     fun upsertFilament(f: Filament) = update { d -> d.copy(filaments = d.filaments.upsert(f) { it.id }) }
     fun deleteFilament(id: String) = update { d -> d.copy(filaments = d.filaments.filterNot { it.id == id }) }
+    /** Aggiunge o modifica un acquisto e riallinea il prezzo al kg del filamento. */
+    fun upsertPurchase(filamentId: String, p: Purchase) = updatePurchases(filamentId) { list -> list.upsert(p) { it.id } }
+    fun deletePurchase(filamentId: String, purchaseId: String) = updatePurchases(filamentId) { list -> list.filterNot { it.id == purchaseId } }
+    private fun updatePurchases(filamentId: String, t: (List<Purchase>) -> List<Purchase>) = update { d ->
+        d.copy(filaments = d.filaments.map { if (it.id == filamentId) it.withPurchases(t(it.purchases)) else it })
+    }
     fun upsertChannel(c: SalesChannel) = update { d -> d.copy(channels = d.channels.upsert(c) { it.id }) }
     fun deleteChannel(id: String) = update { d -> d.copy(channels = d.channels.filterNot { it.id == id }) }
     fun upsertQuote(q: Quote) = update { d -> d.copy(quotes = d.quotes.upsert(q) { it.id }) }
@@ -80,6 +87,22 @@ class Repository(private val context: Context) {
         return "$prefix-$year-${n.toString().padStart(3, '0')}"
     }
 }
+
+/** Prezzi al kg dei filamenti usati in un preventivo, da conservare insieme al preventivo. */
+fun AppData.pricesFor(q: Quote): Map<String, Double> =
+    q.parts.flatMap { it.filaments }
+        .mapNotNull { CostEngine.filamentFor(it.filamentId, it.type, this) }
+        .associate { it.id to it.pricePerKg }
+
+/** Dati con i prezzi dei filamenti com'erano quando il preventivo e' stato salvato. */
+fun AppData.asOf(q: Quote): AppData =
+    if (q.filamentPrices.isEmpty()) this
+    else copy(filaments = filaments.map { f -> q.filamentPrices[f.id]?.let { f.copy(pricePerKg = it) } ?: f })
+
+/** I preventivi delle versioni precedenti non conservavano i prezzi: si fissano quelli attuali. */
+private fun AppData.freezeOldQuotes(): AppData =
+    if (quotes.all { it.filamentPrices.isNotEmpty() }) this
+    else copy(quotes = quotes.map { q -> if (q.filamentPrices.isEmpty()) q.copy(filamentPrices = pricesFor(q)) else q })
 
 fun <T> List<T>.upsert(item: T, key: (T) -> String): List<T> {
     val k = key(item)

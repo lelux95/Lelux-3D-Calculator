@@ -14,12 +14,17 @@ object Fmt {
     private val int = DecimalFormat("#,##0", sym)
     private val date = SimpleDateFormat("dd/MM/yyyy", Locale.ITALY)
 
+    private val dayFmt = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")
+
     fun euro(v: Double): String = "${money.format(v)} €"
     fun num(v: Double): String = dec2.format(v)
     fun num1(v: Double): String = dec1.format(v)
     fun grams(v: Double): String = if (v >= 100) "${int.format(v)} g" else "${dec1.format(v)} g"
     fun percent(v: Double): String = "${dec1.format(v)}%"
     fun date(ms: Long): String = date.format(Date(ms))
+
+    /** Giorno espresso come giorni dal 1/1/1970. */
+    fun day(epochDay: Long): String = java.time.LocalDate.ofEpochDay(epochDay).format(dayFmt)
 
     fun duration(seconds: Long): String {
         val h = seconds / 3600

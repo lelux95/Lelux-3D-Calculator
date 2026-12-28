@@ -151,7 +151,7 @@ fun PartEditor(vm: AppViewModel, initial: Part, isNew: Boolean, onClose: () -> U
 
                     Row(Modifier.fillMaxWidth().clickable { alsoCatalog = !alsoCatalog }, verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = alsoCatalog, onCheckedChange = { alsoCatalog = it })
-                        Text("Salva anche nel catalogo pezzi")
+                        Text("Salva anche nei pezzi salvati")
                     }
                     Spacer(Modifier.height(8.dp))
                 }
@@ -190,7 +190,7 @@ fun FilamentUsageRow(
             ) {
                 ColorDot(usage.colorHex, 14.dp)
                 Spacer(Modifier.width(8.dp))
-                Text("${usage.type} non è nel magazzino: uso 20 €/kg", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                Text("${usage.type} non è tra i filamenti: uso 20 €/kg", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
                 TextButton(onClick = {
                     val preset = Defaults.filamentPresets.firstOrNull { it.type.equals(usage.type, true) }
                     val name = Defaults.namedColors.firstOrNull { it.second.equals(usage.colorHex, true) }?.first ?: ""

@@ -196,7 +196,7 @@ fun SettingsScreen(vm: AppViewModel) {
         }
 
         SectionCard("Backup dei dati") {
-            Text("Salva in un file stampanti, filamenti, impostazioni, catalogo e preventivi, per spostarli su un altro telefono. Logo e miniature non sono inclusi.",
+            Text("Salva in un file stampanti, filamenti con gli acquisti, impostazioni, pezzi salvati e preventivi, per spostarli su un altro telefono. Logo e miniature non sono inclusi.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedButton(onClick = {
@@ -208,7 +208,7 @@ fun SettingsScreen(vm: AppViewModel) {
             }
         }
 
-        Text("Lelux 3D Calculator 0.2.0", Modifier.fillMaxWidth().padding(8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+        Text("Lelux 3D Calculator 0.3.0", Modifier.fillMaxWidth().padding(8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
         Spacer(Modifier.height(16.dp))
     }
 

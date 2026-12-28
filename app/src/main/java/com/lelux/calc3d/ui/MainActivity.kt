@@ -47,7 +47,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 enum class AppTab(val label: String, val icon: ImageVector) {
     CALC("Calcolatore", Icons.Filled.Build),
     HISTORY("Storico", Icons.Filled.List),
-    STOCK("Magazzino", Icons.Filled.ShoppingCart),
+    STOCK("Filamenti", Icons.Filled.ShoppingCart),
     SETTINGS("Impostazioni", Icons.Filled.Settings),
 }
 
