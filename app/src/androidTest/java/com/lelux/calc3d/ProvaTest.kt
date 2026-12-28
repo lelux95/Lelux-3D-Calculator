@@ -36,7 +36,7 @@ class ProvaTest {
         }
         r.onAllNodesWithText(t, substring = sub).onLast().performClick()
     }
-    private fun type(label: String, v: String, i: Int = 0) { r.onAllNodesWithText(label)[i].performScrollTo().performTextReplacement(v) }
+    private fun type(label: String, v: String, i: Int = 0) { r.onAllNodesWithText(label)[i].let { n -> runCatching { n.performScrollTo() }; n.performTextReplacement(v) } }
     private fun tapIn(t: String) = r.onNodeWithText(t).performScrollTo().performClick()
 
     @Test fun calcoli() {
