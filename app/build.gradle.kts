@@ -15,6 +15,7 @@ android {
         targetSdk = 35
         versionCode = 4
         versionName = "0.4.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     // Chiave unica per le versioni personali: ogni APK si installa sopra il precedente senza perdere i dati.
