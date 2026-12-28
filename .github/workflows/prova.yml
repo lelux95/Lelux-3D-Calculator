@@ -1,0 +1,21 @@
+name: Prova
+on: { push: { branches: ['prova-0.3.0'] } }
+permissions: { contents: write }
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: android-actions/setup-android@v3
+        with: { packages: 'platform-tools platforms;android-35 build-tools;35.0.0' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.11.1' }
+      - run: gradle testDebugUnitTest --no-daemon --continue 2>&1 | tee build.log
+      - if: always()
+        run: |
+          mkdir -p /tmp/out; cp -r app/build/shots app/build/test-results /tmp/out/ || true; tail -c 200000 build.log > /tmp/out/build.log
+          git config user.name x; git config user.email x@x
+          git checkout -q --orphan o; git rm -rfq . ; cp -r /tmp/out/* .; git add -f shots test-results build.log || git add build.log
+          git commit -qm out; git push -f origin HEAD:prova-output
