@@ -62,6 +62,14 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) handleIntent(intent)
         setContent {
             val data by vm.data.collectAsState()
+            // Orologio e icone di sistema seguono il tema dell'app, non quello del telefono
+            val dark = isDark(data.settings.theme)
+            LaunchedEffect(dark) {
+                androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
+                    isAppearanceLightStatusBars = !dark
+                    isAppearanceLightNavigationBars = !dark
+                }
+            }
             LeluxTheme(data.settings.theme) {
                 if (!data.settings.onboardingDone) {
                     Onboarding(vm) {

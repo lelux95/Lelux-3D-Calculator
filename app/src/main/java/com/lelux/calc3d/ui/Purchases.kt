@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -272,6 +273,9 @@ fun PurchaseDialog(vm: AppViewModel, edit: PurchaseEdit, onDismiss: () -> Unit) 
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        // La finestra si accorcia sopra la tastiera, cosi' "Salva" resta sempre visibile
+        modifier = Modifier.imePadding(),
+        properties = DialogProperties(decorFitsSystemWindows = false),
         title = { Text(if (old == null) "Nuovo acquisto" else "Modifica acquisto") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -335,7 +339,7 @@ fun PurchaseDialog(vm: AppViewModel, edit: PurchaseEdit, onDismiss: () -> Unit) 
 @Composable
 private fun Bars(values: List<Pair<String, Double>>) {
     val max = values.maxOfOrNull { it.second }?.takeIf { it > 0 } ?: 1.0
-    Row(Modifier.fillMaxWidth().height(140.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.Bottom) {
+    Row(Modifier.fillMaxWidth().height(150.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.Bottom) {
         values.forEach { (label, v) ->
             Column(Modifier.weight(1f, fill = false).width(64.dp).padding(horizontal = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(if (v > 0) "%.0f".format(v) else "", fontSize = 10.sp, maxLines = 1, softWrap = false)
