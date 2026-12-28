@@ -199,7 +199,7 @@ private fun PartRow(part: Part, cost: Double, price: Double, onView: () -> Unit,
                 color = if (part.source == PartSource.ESTIMATE) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                (if (part.unitPrice != null) "Prezzo fisso " else "Prezzo ") + "${Fmt.euro(unit)} a pezzo" + if (loss) " · sotto costo" else "",
+                (if (part.unitPrice != null && kotlin.math.abs(part.unitPrice - unit) < 0.005) "Prezzo fisso " else "Prezzo ") + "${Fmt.euro(unit)} a pezzo" + if (loss) " · sotto costo" else "",
                 Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onPrice).padding(vertical = 5.dp),
                 style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
                 color = if (loss) Bad else MaterialTheme.colorScheme.primary,
