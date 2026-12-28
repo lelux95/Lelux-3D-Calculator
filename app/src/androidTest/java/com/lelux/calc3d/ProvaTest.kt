@@ -64,7 +64,7 @@ class ProvaTest {
         r.onAllNodesWithText("Salva").onLast().performClick()
         r.onNodeWithText("Totale pagato (€)").performTextInput("50"); shot("10b-tastiera")
         r.onNodeWithText("Bobine").performTextReplacement("3")
-        tap("Salva e inseriscine un altro")
+        r.onNodeWithText("Salva e inseriscine un altro").performScrollTo().performClick()
         r.waitForIdle()
         val after = Repository(ctx).data.value
         assertEquals(4, after.filaments.size); assertEquals(9, after.filaments.sumOf { it.purchases.size })
@@ -75,7 +75,7 @@ class ProvaTest {
         tap("Catalogo 4")
         tap("PLA · Nero")
         r.onAllNodesWithText("33,98 €").onLast().performScrollTo().performClick(); shot("11-modifica")
-        tap("Elimina acquisto"); tap("Elimina"); r.waitForIdle()
+        r.onNodeWithText("Elimina acquisto").performScrollTo().performClick(); tap("Elimina"); r.waitForIdle()
         assertEquals(15.99, Repository(ctx).data.value.filaments.first { it.id == "n" }.pricePerKg, 1e-9)
         shot("12-eliminato")
     }
