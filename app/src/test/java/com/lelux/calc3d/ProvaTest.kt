@@ -29,7 +29,8 @@ class ProvaTest {
       {"id":"s","brand":"Bambu Lab","type":"PLA Silk","colorName":"Oro","colorHex":"#C9A227","pricePerKg":25.0}],
       "quotes":[{"id":"q","number":"LX-2026-001","title":"Portachiavi","savedPrice":5.0,"parts":[{"id":"x","name":"Portachiavi","filaments":[{"filamentId":"n","type":"PLA","grams":100.0}],"printSeconds":3600}]}]}"""
     private fun d(y: Int, m: Int, g: Int) = LocalDate.of(y, m, g).toEpochDay()
-    private fun shot(n: String) { r.waitForIdle(); captureScreenRoboImage("build/shots/$n.png") }
+    private fun go() { r.mainClock.advanceTimeBy(1500) }
+    private fun shot(n: String) { go(); captureScreenRoboImage("build/shots/$n.png") }
 
     @Before fun setup() { File(ctx.filesDir, "data.json").writeText(old) }
 
@@ -60,21 +61,31 @@ class ProvaTest {
         assertTrue(repo.importJson(old))
     }
 
+    // Controllo: finestra gia' presente nella 0.2.0
+    @Test fun controllo() {
+        ActivityScenario.launch(MainActivity::class.java)
+        r.onAllNodesWithText("Filamenti").onLast().performClick()
+        r.onNodeWithText("Stampanti 1").performClick()
+        r.onNodeWithText("Bambu Lab A1").performClick()
+        r.onNodeWithText("Vita utile").assertExists()
+    }
+
     @Test fun schermate() {
         val repo = Repository(ctx)
         listOf(Triple("n", d(2025, 5, 10), 24.99), Triple("n", d(2025, 11, 28), 17.5), Triple("n", d(2026, 6, 2), 21.0), Triple("n", d(2026, 11, 27), 15.99),
             Triple("b", d(2026, 2, 3), 16.0), Triple("b", d(2026, 11, 27), 13.49), Triple("s", d(2026, 9, 9), 27.9)).forEach { (f, g, t) ->
             repo.upsertPurchase(f, Purchase(day = g, spools = 2, totalPaid = t * 2, shop = if (f == "b") "Amazon" else "Bambu Store")) }
         ActivityScenario.launch(MainActivity::class.java)
+        r.waitForIdle(); r.mainClock.autoAdvance = false
         r.onAllNodesWithText("Filamenti").onLast().performClick(); shot("1-catalogo")
         r.onNodeWithText("PLA · Nero").performClick(); shot("2-scheda")
-        r.onNodeWithText("Aggiungi acquisto").performClick()
+        r.onNodeWithText("Aggiungi acquisto").performClick(); go()
         r.onNodeWithText("Totale pagato (€)").performTextInput("33,98"); shot("3-acquisto")
         r.onNodeWithText("Comprato il", substring = true).performClick(); shot("4-data")
-        r.onNodeWithText("OK").performClick()
+        r.onNodeWithText("OK").performClick(); go()
         r.onNodeWithText("Salva").performClick(); shot("5-dopo")
-        r.onNodeWithText("33,98 €/kg").assertExists()
-        r.onNodeWithContentDescription("Indietro").performClick()
+        assertTrue(r.onAllNodesWithText("33,98 €/kg").fetchSemanticsNodes().isNotEmpty())
+        r.onNodeWithContentDescription("Indietro").performClick(); go()
         r.onNodeWithText("Acquisti 8").performClick(); shot("6-acquisti")
         r.onNodeWithText("2026").performClick(); shot("7-anno")
         r.onNode(hasScrollToIndexAction()).performScrollToIndex(6); shot("8-elenco")
