@@ -27,6 +27,15 @@ class ProvaTest {
         r.waitForIdle(); Thread.sleep(900)
         android.os.ParcelFileDescriptor.AutoCloseInputStream(ins.uiAutomation.executeShellCommand("screencap -p /sdcard/Download/$n.png")).readBytes()
     }
+    private fun tap(t: String, sub: Boolean = false) {
+        try { r.waitUntil(8000) { r.onAllNodesWithText(t, substring = sub).fetchSemanticsNodes().isNotEmpty() } }
+        catch (e: Throwable) {
+            shot("errore")
+            val roots = r.onAllNodes(isRoot()).fetchSemanticsNodes().size
+            throw AssertionError("Manca '$t'. " + (0 until roots).joinToString("\n") { r.onAllNodes(isRoot())[it].printToString() }, e)
+        }
+        r.onAllNodesWithText(t, substring = sub).onLast().performClick()
+    }
     @Test fun schermate() {
         val ctx = ins.targetContext
         File(ctx.filesDir, "data.json").writeText(old)
@@ -36,37 +45,37 @@ class ProvaTest {
             repo.upsertPurchase(f, Purchase(day = g, spools = 2, totalPaid = t * 2, shop = if (f == "b") "Amazon" else "Bambu Store")) }
         ActivityScenario.launch(MainActivity::class.java)
         r.onAllNodesWithText("Filamenti").onLast().performClick(); shot("1-catalogo")
-        r.onNodeWithText("PLA · Nero").performClick(); shot("2-scheda")
-        r.onNodeWithText("Aggiungi acquisto").performClick()
+        tap("PLA · Nero"); shot("2-scheda")
+        tap("Aggiungi acquisto")
         r.onNodeWithText("Totale pagato (€)").performTextInput("33,98"); shot("3-acquisto")
-        r.onNodeWithText("Comprato il", substring = true).performClick(); shot("4-data")
-        r.onNodeWithText("OK").performClick()
-        r.onNodeWithText("Salva").performClick(); shot("5-dopo")
+        tap("Comprato il", true); shot("4-data")
+        tap("OK")
+        tap("Salva"); shot("5-dopo")
         val today = LocalDate.now().toEpochDay()
         Repository(ctx).data.value.filaments.first { it.id == "n" }.let {
             assertEquals(5, it.purchases.size); assertEquals(33.98, it.pricePerKg, 1e-9)
         }
         r.onNodeWithContentDescription("Indietro").performClick()
-        r.onNodeWithText("Acquisti 8").performClick(); shot("6-acquisti")
-        r.onNodeWithText("2026").performClick(); shot("7-anno")
+        tap("Acquisti 8"); shot("6-acquisti")
+        tap("2026"); shot("7-anno")
         r.onAllNodes(hasScrollToIndexAction()).onFirst().performScrollToIndex(6); shot("8-elenco")
-        r.onNodeWithText("Acquisto").performClick(); shot("9-nuovo")
-        r.onNodeWithText("+ Nuovo filamento").performClick(); shot("10-filamento")
+        tap("Acquisto"); shot("9-nuovo")
+        tap("+ Nuovo filamento"); shot("10-filamento")
         r.onAllNodesWithText("Salva").onLast().performClick()
         r.onNodeWithText("Totale pagato (€)").performTextInput("50")
         r.onNodeWithText("Bobine").performTextReplacement("3")
-        r.onNodeWithText("Salva e inseriscine un altro").performClick()
+        tap("Salva e inseriscine un altro")
         r.waitForIdle()
         val after = Repository(ctx).data.value
         assertEquals(4, after.filaments.size); assertEquals(9, after.filaments.sumOf { it.purchases.size })
         assertEquals(50.0 / 3, after.filaments.last().pricePerKg, 1e-9)
-        r.onNodeWithText("Chiudi").performClick()
+        tap("Chiudi")
         // modifica ed eliminazione
         r.onAllNodes(hasScrollToIndexAction()).onFirst().performScrollToIndex(0)
-        r.onNodeWithText("Catalogo 4").performClick()
-        r.onNodeWithText("PLA · Nero").performClick()
+        tap("Catalogo 4")
+        tap("PLA · Nero")
         r.onAllNodesWithText("33,98 €").onLast().performScrollTo().performClick(); shot("11-modifica")
-        r.onNodeWithText("Elimina acquisto").performClick(); r.onNodeWithText("Elimina").performClick(); r.waitForIdle()
+        tap("Elimina acquisto"); tap("Elimina"); r.waitForIdle()
         assertEquals(15.99, Repository(ctx).data.value.filaments.first { it.id == "n" }.pricePerKg, 1e-9)
         shot("12-eliminato")
     }
