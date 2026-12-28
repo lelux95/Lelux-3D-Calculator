@@ -135,7 +135,7 @@ fun StockScreen(vm: AppViewModel, openInCalculator: () -> Unit) {
                         else -> editPrinter = Printer(name = "Nuova stampante")
                     }
                 },
-                icon = { Icon(Icons.Filled.Add, null) },
+                icon = { Icon(Icons.Filled.Add, "Aggiungi") },
                 text = { Text(listOf("Filamento", "Acquisto", "Stampante")[tab]) },
                 modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
             )
