@@ -1,0 +1,29 @@
+VECCHIA
+Performing Streamed Install
+Success
+    versionName=0.3.0
+NUOVA
+Performing Streamed Install
+Success
+    versionName=0.4.0
+Starting: Intent { cmp=com.lelux.calc3d/.ui.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.lelux.calc3d/.ui.MainActivity
+TotalTime: 1365
+WaitTime: 1371
+Complete
+3774
+Success
+Performing Streamed Install
+Success
+Performing Streamed Install
+Success
+
+com.lelux.calc3d.ProvaTest:..
+
+Time: 46.02
+
+OK (2 tests)
+
+
