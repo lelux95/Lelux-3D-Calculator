@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -23,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
@@ -50,6 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -62,12 +65,13 @@ import com.lelux.calc3d.calc.PurchaseEntry
 import com.lelux.calc3d.calc.PurchaseStats
 import com.lelux.calc3d.data.Filament
 import com.lelux.calc3d.data.Purchase
+import com.lelux.calc3d.data.newId
 import java.time.LocalDate
 import java.time.format.TextStyle
 import java.util.Locale
 
-/** Acquisto da inserire (purchase = null) o da modificare; filamentId = null se va ancora scelto. */
-data class PurchaseEdit(val filamentId: String?, val purchase: Purchase?)
+/** Acquisto di un filamento da inserire (purchase = null) o da modificare. */
+data class PurchaseEdit(val filamentId: String, val purchase: Purchase?)
 
 private const val DAY_MS = 86_400_000L
 
@@ -79,13 +83,14 @@ private fun monthName(m: Int, style: TextStyle = TextStyle.FULL_STANDALONE) =
 // ---------- Storico di tutti gli acquisti ----------
 
 @Composable
-fun PurchaseHistory(filaments: List<Filament>, onEdit: (PurchaseEntry) -> Unit) {
+fun PurchaseHistory(vm: AppViewModel, filaments: List<Filament>, onEdit: (PurchaseEntry) -> Unit) {
     val all = remember(filaments) { PurchaseStats.all(filaments) }
     if (all.isEmpty()) {
         Text("Nessun acquisto registrato. Tocca \"Acquisto\" per inserire il primo: puoi mettere anche quelli passati, con la loro data.",
             Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         return
     }
+    val context = LocalContext.current
     val years = PurchaseStats.years(all)
     var chosenYear by remember { mutableStateOf<Int?>(null) }
     val year = chosenYear?.takeIf { it in years }
@@ -124,6 +129,11 @@ fun PurchaseHistory(filaments: List<Filament>, onEdit: (PurchaseEntry) -> Unit) 
             SectionCard("Andamento del prezzo") {
                 Selector("Tipo di filamento", types, type, { it }, { chosenType = it }, Modifier.fillMaxWidth())
                 PriceChart(PurchaseStats.priceTrend(all.filter { it.filament.type == type }))
+            }
+        }
+        item {
+            OutlinedButton(onClick = { shareFile(context, vm.purchasesCsv(shown), "text/csv", "Acquisti filamenti") }, Modifier.fillMaxWidth()) {
+                Text(if (year == null) "Esporta tutti gli acquisti (CSV)" else "Esporta gli acquisti $year (CSV)")
             }
         }
         shown.groupBy { it.date.year to it.date.monthValue }.forEach { (ym, list) ->
@@ -245,17 +255,15 @@ fun PurchaseDialog(vm: AppViewModel, edit: PurchaseEdit, onDismiss: () -> Unit) 
     val old = edit.purchase
     fun plain(v: Double) = Fmt.num(v).replace(".", "")
 
-    var filamentId by remember { mutableStateOf(edit.filamentId) }
     var day by remember { mutableStateOf(old?.day ?: LocalDate.now().toEpochDay()) }
     var spools by remember { mutableStateOf((old?.spools ?: 1).toString()) }
     var kg by remember { mutableStateOf(plain(old?.spoolKg ?: 1.0)) }
     var total by remember { mutableStateOf(old?.let { plain(it.totalPaid) } ?: "") }
     var shop by remember { mutableStateOf(old?.shop ?: "") }
     var pickDate by remember { mutableStateOf(false) }
-    var newFilament by remember { mutableStateOf<Filament?>(null) }
     var askDelete by remember { mutableStateOf(false) }
 
-    val filament = data.filaments.firstOrNull { it.id == filamentId }
+    val filament = data.filaments.firstOrNull { it.id == edit.filamentId }
     val n = spools.toIntOrNull() ?: 0
     val w = Fmt.parse(kg) ?: 0.0
     val paid = Fmt.parse(total) ?: 0.0
@@ -279,16 +287,17 @@ fun PurchaseDialog(vm: AppViewModel, edit: PurchaseEdit, onDismiss: () -> Unit) 
         title = { Text(if (old == null) "Nuovo acquisto" else "Modifica acquisto") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (edit.filamentId == null) {
-                    Selector("Filamento", data.filaments.sortedBy { it.label }, filament, { it.label }, { filamentId = it.id }, Modifier.fillMaxWidth(),
-                        leading = { ColorDot(it.colorHex, 14.dp) })
-                    TextButton(onClick = { newFilament = Filament(colorName = "Bianco") }) { Text("+ Nuovo filamento") }
-                } else if (filament != null) {
+                if (filament != null) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         ColorDot(filament.colorHex, 18.dp)
                         Spacer(Modifier.width(8.dp))
                         Text(filament.label, fontWeight = FontWeight.SemiBold)
                     }
+                }
+                old?.orderId?.let { id ->
+                    val order = PurchaseStats.all(data.filaments).filter { it.purchase.orderId == id }
+                    if (order.size > 1) Text("Fa parte di un ordine di ${order.size} filamenti, in tutto ${Fmt.euro(PurchaseStats.spent(order))}. Qui modifichi solo questa riga.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 OutlinedButton(onClick = { pickDate = true }, Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(14.dp)) {
                     Icon(Icons.Filled.DateRange, null, Modifier.size(18.dp))
@@ -308,7 +317,7 @@ fun PurchaseDialog(vm: AppViewModel, edit: PurchaseEdit, onDismiss: () -> Unit) 
                 }
                 if (old == null) TextButton(enabled = valid, onClick = {
                     // Utile per inserire di seguito gli acquisti passati: data e negozio restano
-                    if (save()) { vm.toast("Acquisto registrato"); total = ""; if (edit.filamentId == null) filamentId = null }
+                    if (save()) { vm.toast("Acquisto registrato"); total = "" }
                 }) { Text("Salva e inseriscine un altro") }
                 else TextButton(onClick = { askDelete = true }) { Text("Elimina acquisto", color = MaterialTheme.colorScheme.error) }
             }
@@ -317,21 +326,120 @@ fun PurchaseDialog(vm: AppViewModel, edit: PurchaseEdit, onDismiss: () -> Unit) 
         dismissButton = { TextButton(onClick = onDismiss) { Text(if (old == null) "Chiudi" else "Annulla") } },
     )
 
-    if (pickDate) {
-        val state = rememberDatePickerState(initialSelectedDateMillis = day * DAY_MS)
-        DatePickerDialog(
-            onDismissRequest = { pickDate = false },
-            confirmButton = { TextButton(onClick = { state.selectedDateMillis?.let { day = Math.floorDiv(it, DAY_MS) }; pickDate = false }) { Text("OK") } },
-            dismissButton = { TextButton(onClick = { pickDate = false }) { Text("Annulla") } },
-        ) { DatePicker(state) }
-    }
-    newFilament?.let { nf ->
-        FilamentDialog(nf, onSave = { vm.repo.upsertFilament(it); filamentId = it.id }, onDismiss = { newFilament = null })
-    }
+    if (pickDate) DayPicker(day, { day = it }, { pickDate = false })
     if (askDelete && old != null) ConfirmDialog("Eliminare l'acquisto?", "Del ${Fmt.day(old.day)}, ${Fmt.euro(old.totalPaid)}. L'operazione non si può annullare.", "Elimina", {
-        filamentId?.let { vm.repo.deletePurchase(it, old.id) }
+        vm.repo.deletePurchase(edit.filamentId, old.id)
         onDismiss()
     }, { askDelete = false })
+}
+
+@Composable
+private fun DayPicker(day: Long, onPick: (Long) -> Unit, onDismiss: () -> Unit) {
+    val state = rememberDatePickerState(initialSelectedDateMillis = day * DAY_MS)
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = { TextButton(onClick = { state.selectedDateMillis?.let { onPick(Math.floorDiv(it, DAY_MS)) }; onDismiss() }) { Text("OK") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Annulla") } },
+    ) { DatePicker(state) }
+}
+
+// ---------- Ordine con uno o piu' filamenti ----------
+
+private data class OrderRow(val key: String = newId(), val filamentId: String? = null, val spools: String = "1", val kg: String = "1", val list: String = "") {
+    val n: Int get() = spools.toIntOrNull() ?: 0
+    val w: Double get() = Fmt.parse(kg) ?: 0.0
+    val totalKg: Double get() = n * w
+    val totalList: Double get() = n * (Fmt.parse(list) ?: 0.0)
+    val ok: Boolean get() = filamentId != null && totalKg > 0
+}
+
+@Composable
+fun OrderDialog(vm: AppViewModel, onDismiss: () -> Unit) {
+    val data by vm.data.collectAsState()
+    var day by remember { mutableStateOf(LocalDate.now().toEpochDay()) }
+    var shop by remember { mutableStateOf("") }
+    var total by remember { mutableStateOf("") }
+    var rows by remember { mutableStateOf(listOf(OrderRow())) }
+    var pickDate by remember { mutableStateOf(false) }
+    var newFor by remember { mutableStateOf<String?>(null) }
+    var askClose by remember { mutableStateOf(false) }
+
+    val paid = Fmt.parse(total) ?: 0.0
+    val shares = PurchaseStats.splitOrder(paid, rows.map { it.totalKg }, rows.map { it.totalList })
+    val valid = paid > 0 && rows.all { it.ok } && shares.all { it > 0 }
+    val someList = rows.any { it.totalList > 0 } && !rows.all { it.totalList > 0 }
+    val shops = remember(data.filaments) {
+        PurchaseStats.all(data.filaments).map { it.purchase.shop }.filter { it.isNotBlank() }.distinct().take(6)
+    }
+    fun change(key: String, t: (OrderRow) -> OrderRow) { rows = rows.map { if (it.key == key) t(it) else it } }
+    fun save() {
+        val order = if (rows.size > 1) newId() else null
+        vm.repo.addOrder(rows.mapIndexed { i, r ->
+            r.filamentId!! to Purchase(day = day, spools = r.n, spoolKg = r.w, totalPaid = shares[i], shop = shop.trim(), orderId = order)
+        })
+        vm.toast(if (rows.size == 1) "Acquisto registrato" else "Ordine registrato: ${rows.size} filamenti")
+    }
+    fun close() { if (total.isNotBlank() || rows.any { it.filamentId != null }) askClose = true else onDismiss() }
+
+    Dialog(onDismissRequest = { close() }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
+                Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { close() }) { Icon(Icons.Filled.Close, "Chiudi") }
+                    Text("Nuovo acquisto", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                }
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedButton(onClick = { pickDate = true }, Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(14.dp)) {
+                        Icon(Icons.Filled.DateRange, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Comprato il ${Fmt.day(day)}")
+                    }
+                    TextIn("Totale pagato (€)", total, { total = it }, placeholder = "Tutto l'ordine, spedizione compresa", keyboard = KeyboardType.Decimal)
+                    TextIn("Negozio (facoltativo)", shop, { shop = it })
+                    if (shops.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        shops.forEach { s -> FilterChip(selected = s == shop, onClick = { shop = s }, label = { Text(s) }) }
+                    }
+                    rows.forEachIndexed { i, r ->
+                        androidx.compose.runtime.key(r.key) {
+                            SectionCard(if (rows.size > 1) "Filamento ${i + 1}" else "Filamento") {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Selector("Quale", data.filaments.sortedBy { it.label }, data.filaments.firstOrNull { it.id == r.filamentId }, { it.label },
+                                        { f -> change(r.key) { it.copy(filamentId = f.id) } }, Modifier.weight(1f), leading = { ColorDot(it.colorHex, 14.dp) })
+                                    if (rows.size > 1) IconButton(onClick = { rows = rows.filterNot { it.key == r.key } }) { Icon(Icons.Filled.Delete, "Togli riga") }
+                                }
+                                if (r.filamentId == null) TextButton(onClick = { newFor = r.key }) { Text("+ Nuovo filamento") }
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    TextIn("Bobine", r.spools, { t -> change(r.key) { it.copy(spools = t.filter { c -> c.isDigit() }.take(3)) } }, Modifier.weight(1f), keyboard = KeyboardType.Number)
+                                    TextIn("Kg l'una", r.kg, { t -> change(r.key) { it.copy(kg = t) } }, Modifier.weight(1f), keyboard = KeyboardType.Decimal)
+                                    if (rows.size > 1) TextIn("€ l'una", r.list, { t -> change(r.key) { it.copy(list = t) } }, Modifier.weight(1f), keyboard = KeyboardType.Decimal)
+                                }
+                                if (paid > 0 && r.totalKg > 0) Text("${Fmt.euro(shares[i])} · ${Fmt.euro(shares[i] / r.totalKg)}/kg", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                    }
+                    OutlinedButton(onClick = { rows = rows + OrderRow() }, Modifier.fillMaxWidth()) { Text("+ Altro filamento nello stesso ordine") }
+                    if (rows.size > 1) Text(
+                        if (someList) "Per dividere in base ai prezzi, compila \"€ l'una\" in tutte le righe. Per ora il totale è diviso in base ai kg."
+                        else if (rows.all { it.totalList > 0 }) "Totale diviso in proporzione ai prezzi: spedizione e sconti pesano su tutti allo stesso modo."
+                        else "Totale diviso in base ai kg. Se i prezzi sono diversi, scrivi in ogni riga il prezzo di una bobina (\"€ l'una\").",
+                        style = MaterialTheme.typography.bodySmall, color = if (someList) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                }
+                Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    // Utile per recuperare gli acquisti passati: data e negozio restano
+                    OutlinedButton(enabled = valid, onClick = { save(); total = ""; rows = listOf(OrderRow()) }, modifier = Modifier.weight(1f)) { Text("Salva e altro", maxLines = 1) }
+                    Button(enabled = valid, onClick = { save(); onDismiss() }, modifier = Modifier.weight(1f)) { Text("Salva") }
+                }
+            }
+        }
+    }
+    if (pickDate) DayPicker(day, { day = it }, { pickDate = false })
+    newFor?.let { key ->
+        val nf = remember(key) { Filament(colorName = "Bianco") }
+        FilamentDialog(nf, onSave = { f -> vm.repo.upsertFilament(f); change(key) { it.copy(filamentId = f.id) } }, onDismiss = { newFor = null })
+    }
+    if (askClose) ConfirmDialog("Chiudere senza salvare?", "L'acquisto che stai inserendo andrà perso.", "Chiudi", onDismiss, { askClose = false })
 }
 
 // ---------- Grafici ----------

@@ -13,8 +13,8 @@ android {
         applicationId = "com.lelux.calc3d"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 4
+        versionName = "0.4.0"
     }
 
     // Chiave unica per le versioni personali: ogni APK si installa sopra il precedente senza perdere i dati.

@@ -23,6 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -46,7 +47,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.lelux.calc3d.calc.Fmt
+import com.lelux.calc3d.calc.CostEngine
+import com.lelux.calc3d.data.CatalogItem
 import com.lelux.calc3d.data.Defaults
+import com.lelux.calc3d.data.Quote
 import com.lelux.calc3d.data.Filament
 import com.lelux.calc3d.data.Printer
 
@@ -57,6 +61,8 @@ fun StockScreen(vm: AppViewModel, openInCalculator: () -> Unit) {
     var editFil by remember { mutableStateOf<Filament?>(null) }
     var detailId by remember { mutableStateOf<String?>(null) }
     var purchaseEdit by remember { mutableStateOf<PurchaseEdit?>(null) }
+    var priceItem by remember { mutableStateOf<CatalogItem?>(null) }
+    var ordering by remember { mutableStateOf(false) }
     var search by remember { mutableStateOf("") }
     var editPrinter by remember { mutableStateOf<Printer?>(null) }
     var confirmDelete by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
@@ -70,7 +76,7 @@ fun StockScreen(vm: AppViewModel, openInCalculator: () -> Unit) {
                 Tab(tab == 2, { tab = 2 }, text = { Text("Stampanti ${data.printers.size}") })
                 Tab(tab == 3, { tab = 3 }, text = { Text("Pezzi ${data.catalog.size}") })
             }
-            if (tab == 1) PurchaseHistory(data.filaments, onEdit = { e -> purchaseEdit = PurchaseEdit(e.filament.id, e.purchase) })
+            if (tab == 1) PurchaseHistory(vm, data.filaments, onEdit = { e -> purchaseEdit = PurchaseEdit(e.filament.id, e.purchase) })
             else LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 item { Spacer(Modifier.size(4.dp)) }
                 when (tab) {
@@ -114,13 +120,14 @@ fun StockScreen(vm: AppViewModel, openInCalculator: () -> Unit) {
                             ListRow(
                                 leading = { Thumb(c.part.thumbnailFile, 48.dp) },
                                 title = c.part.name,
-                                sub = "${Fmt.grams(c.part.totalGrams)} · ${Fmt.duration(c.part.printSeconds)} · salvato il ${Fmt.date(c.savedAt)}",
+                                sub = "${Fmt.grams(c.part.totalGrams)} · ${Fmt.duration(c.part.printSeconds)} · " + (c.part.unitPrice?.let { "prezzo fisso ${Fmt.euro(it)}" } ?: "prezzo calcolato"),
                                 onClick = { vm.addFromCatalog(c.part); openInCalculator() },
+                                onEdit = { priceItem = c },
                                 onDelete = { confirmDelete = "Togliere ${c.part.name} dai pezzi salvati?" to { vm.repo.deleteCatalog(c.id) } },
                             )
                         }
                         if (data.catalog.isEmpty()) item { Empty("Qui trovi i pezzi che stampi spesso. Quando aggiungi un pezzo spunta \"Salva anche nei pezzi salvati\".") }
-                        else item { Text("Tocca un pezzo per aggiungerlo al preventivo aperto.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        else item { Text("Tocca un pezzo per aggiungerlo al preventivo aperto, la matita per dargli un prezzo fisso.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
                 }
                 item { Spacer(Modifier.size(88.dp)) }
@@ -131,7 +138,7 @@ fun StockScreen(vm: AppViewModel, openInCalculator: () -> Unit) {
                 onClick = {
                     when (tab) {
                         0 -> editFil = Filament(colorName = "Bianco")
-                        1 -> purchaseEdit = PurchaseEdit(null, null)
+                        1 -> ordering = true
                         else -> editPrinter = Printer(name = "Nuova stampante")
                     }
                 },
@@ -165,6 +172,13 @@ fun StockScreen(vm: AppViewModel, openInCalculator: () -> Unit) {
             if (isNew) { detailId = it.id; purchaseEdit = PurchaseEdit(it.id, null) }
         }, onDismiss = { editFil = null })
     }
+    if (ordering) OrderDialog(vm, onDismiss = { ordering = false })
+    priceItem?.let { c ->
+        val q = Quote(parts = listOf(c.part))
+        UnitPriceDialog(c.part.name, c.part.unitPrice, CostEngine.suggested(q, data).unitPrices.firstOrNull() ?: 0.0,
+            profitOf = { CostEngine.unitProfit(c.part, it, q, data) },
+            onSave = { vm.repo.setCatalogPrice(c.id, it) }, onDismiss = { priceItem = null })
+    }
     purchaseEdit?.let { e -> PurchaseDialog(vm, e, onDismiss = { purchaseEdit = null }) }
     editPrinter?.let { p ->
         PrinterDialog(p, isDefault = data.settings.defaultPrinterId == p.id,
@@ -182,7 +196,7 @@ private fun Empty(text: String) {
 }
 
 @Composable
-private fun ListRow(leading: (@Composable () -> Unit)?, title: String, sub: String, onClick: () -> Unit, onDelete: (() -> Unit)?) {
+private fun ListRow(leading: (@Composable () -> Unit)?, title: String, sub: String, onClick: () -> Unit, onDelete: (() -> Unit)?, onEdit: (() -> Unit)? = null) {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainer)
             .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp),
@@ -193,6 +207,7 @@ private fun ListRow(leading: (@Composable () -> Unit)?, title: String, sub: Stri
             Text(title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
         }
+        if (onEdit != null) IconButton(onClick = onEdit) { Icon(Icons.Filled.Edit, "Prezzo fisso") }
         if (onDelete != null) IconButton(onClick = onDelete) { Icon(Icons.Filled.Delete, "Elimina") }
     }
 }

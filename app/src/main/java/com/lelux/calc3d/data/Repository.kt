@@ -65,6 +65,13 @@ class Repository(private val context: Context) {
     fun deleteFilament(id: String) = update { d -> d.copy(filaments = d.filaments.filterNot { it.id == id }) }
     /** Aggiunge o modifica un acquisto e riallinea il prezzo al kg del filamento. */
     fun upsertPurchase(filamentId: String, p: Purchase) = updatePurchases(filamentId) { list -> list.upsert(p) { it.id } }
+    /** Registra in un colpo solo tutti i filamenti di un ordine. */
+    fun addOrder(rows: List<Pair<String, Purchase>>) = update { d ->
+        d.copy(filaments = d.filaments.map { f ->
+            val mine = rows.filter { it.first == f.id }.map { it.second }
+            if (mine.isEmpty()) f else f.withPurchases(f.purchases + mine)
+        })
+    }
     fun deletePurchase(filamentId: String, purchaseId: String) = updatePurchases(filamentId) { list -> list.filterNot { it.id == purchaseId } }
     private fun updatePurchases(filamentId: String, t: (List<Purchase>) -> List<Purchase>) = update { d ->
         d.copy(filaments = d.filaments.map { if (it.id == filamentId) it.withPurchases(t(it.purchases)) else it })
@@ -74,6 +81,9 @@ class Repository(private val context: Context) {
     fun upsertQuote(q: Quote) = update { d -> d.copy(quotes = d.quotes.upsert(q) { it.id }) }
     fun deleteQuote(id: String) = update { d -> d.copy(quotes = d.quotes.filterNot { it.id == id }) }
     fun addToCatalog(p: Part) = update { d -> d.copy(catalog = listOf(CatalogItem(part = p.copy(quantity = 1))) + d.catalog) }
+    fun setCatalogPrice(id: String, price: Double?) = update { d ->
+        d.copy(catalog = d.catalog.map { if (it.id == id) it.copy(part = it.part.copy(unitPrice = price)) else it })
+    }
     fun deleteCatalog(id: String) = update { d -> d.copy(catalog = d.catalog.filterNot { it.id == id }) }
     fun updateSettings(t: (Settings) -> Settings) = update { d -> d.copy(settings = t(d.settings)) }
 

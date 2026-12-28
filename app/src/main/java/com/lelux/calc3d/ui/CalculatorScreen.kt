@@ -82,6 +82,7 @@ fun CalculatorScreen(vm: AppViewModel) {
     var showBreakdown by remember { mutableStateOf(false) }
     var showShare by remember { mutableStateOf(false) }
     var confirmNew by remember { mutableStateOf(false) }
+    var pricePart by remember { mutableStateOf<Part?>(null) }
     var viewerPart by remember { mutableStateOf<Part?>(null) }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -134,6 +135,9 @@ fun CalculatorScreen(vm: AppViewModel) {
                         onEdit = { vm.editPart(pc.part) },
                         onDelete = { vm.removePart(pc.part.id) },
                         onQty = { q -> vm.setQuantity(pc.part.id, q) },
+                        unit = result.unitPrices.getOrElse(i) { 0.0 },
+                        loss = CostEngine.unitProfit(pc.part, result.unitPrices.getOrElse(i) { 0.0 }, quote, data) < -0.004,
+                        onPrice = { pricePart = pc.part },
                     )
                 }
                 Text(
@@ -153,6 +157,14 @@ fun CalculatorScreen(vm: AppViewModel) {
     if (showCatalog) CatalogPicker(vm, onPick = { vm.addFromCatalog(it) }, onDismiss = { showCatalog = false })
     if (showBreakdown) BreakdownDialog(result, data.settings.vatPercent, onDismiss = { showBreakdown = false })
     if (showShare) ShareDialog(vm, onDismiss = { showShare = false }, scope = scope, context = context)
+    pricePart?.let { p ->
+        val index = quote.parts.indexOfFirst { it.id == p.id }
+        UnitPriceDialog(
+            p.name, p.unitPrice, CostEngine.suggested(quote, data).unitPrices.getOrElse(index) { 0.0 },
+            profitOf = { CostEngine.unitProfit(p, it, quote, data) },
+            onSave = { vm.setUnitPrice(p.id, it) }, onDismiss = { pricePart = null },
+        )
+    }
     viewerPart?.let { p -> ViewerDialog(vm, p, onDismiss = { viewerPart = null }) }
 }
 
@@ -169,7 +181,7 @@ private fun AddButton(title: String, sub: String, modifier: Modifier, onClick: (
 }
 
 @Composable
-private fun PartRow(part: Part, cost: Double, price: Double, onView: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit, onQty: (Int) -> Unit) {
+private fun PartRow(part: Part, cost: Double, price: Double, onView: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit, onQty: (Int) -> Unit, unit: Double, loss: Boolean, onPrice: () -> Unit) {
     var confirm by remember { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Thumb(part.thumbnailFile, 58.dp, Modifier.clickable(onClick = onView))
@@ -182,9 +194,15 @@ private fun PartRow(part: Part, cost: Double, price: Double, onView: () -> Unit,
                 Text("${Fmt.grams(part.totalGrams)} · ${Fmt.duration(part.printSeconds)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Text(
-                (if (part.source == PartSource.ESTIMATE) "⚠ Stima · " else "") + "costo ${Fmt.euro(cost)} · prezzo ${Fmt.euro(price)}",
+                (if (part.source == PartSource.ESTIMATE) "⚠ Stima · " else "") + "costo ${Fmt.euro(cost)} · totale ${Fmt.euro(price)}",
                 style = MaterialTheme.typography.labelSmall,
                 color = if (part.source == PartSource.ESTIMATE) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                (if (part.unitPrice != null) "Prezzo fisso " else "Prezzo ") + "${Fmt.euro(unit)} a pezzo" + if (loss) " · sotto costo" else "",
+                Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onPrice).padding(vertical = 5.dp),
+                style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
+                color = if (loss) Bad else MaterialTheme.colorScheme.primary,
             )
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -220,15 +238,34 @@ private fun PricePanel(vm: AppViewModel, quote: Quote, r: QuoteResult, onBreakdo
             c.name + if (c.percentFee > 0 || c.fixedFee > 0) " (${Fmt.num1(c.percentFee)}% + ${Fmt.euro(c.fixedFee)})" else ""
         }, { c -> vm.updateDraft { it.copy(channelId = c.id) } }, Modifier.fillMaxWidth())
 
-        val byProfit = quote.targetProfit != null
+        val byPrice = quote.manualPrice != null
+        val byProfit = !byPrice && quote.targetProfit != null
+        val byMarkup = !byPrice && !byProfit
+        val fixedCount = quote.parts.count { it.unitPrice != null }
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            SegmentedButton(selected = !byProfit, onClick = { vm.updateDraft { it.copy(targetProfit = null, markupPercent = r.markupPercent.coerceAtLeast(0.0)) } },
-                shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text("Ricarico %") }
-            SegmentedButton(selected = byProfit, onClick = { vm.updateDraft { it.copy(targetProfit = (r.profit * 100).roundToInt() / 100.0) } },
-                shape = SegmentedButtonDefaults.itemShape(1, 2)) { Text("Utile in €") }
+            // Passando da un modo all'altro si riparte dal prezzo che si sta vedendo
+            SegmentedButton(selected = byMarkup, onClick = {
+                if (!byMarkup) vm.updateDraft { it.copy(manualPrice = null, targetProfit = null, markupPercent = if (fixedCount > 0) it.markupPercent else r.markupPercent.coerceAtLeast(0.0)) }
+            }, shape = SegmentedButtonDefaults.itemShape(0, 3), icon = {}) { Text("Ricarico %", maxLines = 1) }
+            SegmentedButton(selected = byProfit, onClick = {
+                if (!byProfit) vm.updateDraft { it.copy(manualPrice = null, targetProfit = CostEngine.cents(r.profit).coerceAtLeast(0.0)) }
+            }, shape = SegmentedButtonDefaults.itemShape(1, 3), icon = {}) { Text("Utile €", maxLines = 1) }
+            SegmentedButton(selected = byPrice, onClick = { if (!byPrice) vm.updateDraft { it.copy(manualPrice = r.price) } },
+                shape = SegmentedButtonDefaults.itemShape(2, 3), icon = {}) { Text("Prezzo", maxLines = 1) }
         }
 
-        if (!byProfit) {
+        if (byPrice) {
+            NumField("Prezzo totale per il cliente", quote.manualPrice ?: 0.0, { v -> vm.updateDraft { it.copy(manualPrice = v.coerceAtLeast(0.0)) } }, Modifier.fillMaxWidth(), suffix = "€",
+                supporting = "Cifra finale, IVA e commissioni comprese. Resta ferma anche se cambi i pezzi.")
+            Text("Consigliato con il tuo ricarico abituale: ${Fmt.euro(CostEngine.suggested(quote, data).price)}",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (fixedCount > 0) Text("Questo totale prevale sui prezzi fissi dei singoli pezzi.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else if (fixedCount > 0 && fixedCount == quote.parts.size) {
+            Text("Tutti i pezzi hanno un prezzo fisso: il totale è la loro somma.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else if (byMarkup) {
+            if (fixedCount > 0) Text("Il ricarico vale solo per i pezzi senza prezzo fisso.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             val m = quote.markupPercent
             val band = when {
                 m < s.minSafeMarkup -> "Sotto il minimo di sicurezza (${Fmt.num1(s.minSafeMarkup)}%)"
@@ -257,6 +294,10 @@ private fun PricePanel(vm: AppViewModel, quote: Quote, r: QuoteResult, onBreakdo
             Text("Protezione profitto attiva: applicato il ricarico minimo", style = MaterialTheme.typography.labelMedium, color = Bad)
         }
 
+        if (r.profit < -0.004) Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.Warning, null, tint = Bad, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
+            Text("Sotto costo: con questo prezzo perdi ${Fmt.euro(-r.profit)}", fontWeight = FontWeight.Bold, color = Bad)
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             StatTile("Utile", Fmt.euro(r.profit), Modifier.weight(1f))
             StatTile("Prezzo", Fmt.euro(r.price), Modifier.weight(1.4f), highlight = true)
