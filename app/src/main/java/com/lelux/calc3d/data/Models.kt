@@ -54,6 +54,8 @@ data class Purchase(
     val spoolKg: Double = 1.0,
     val totalPaid: Double = 0.0,
     val shop: String = "",
+    /** Uguale per gli acquisti dello stesso ordine */
+    val orderId: String? = null,
 ) {
     val totalKg: Double get() = spools * spoolKg
     val pricePerKg: Double get() = if (totalKg > 0) totalPaid / totalKg else 0.0
@@ -124,6 +126,8 @@ data class Part(
     val volumeMm3: Double = 0.0,
     val areaMm2: Double = 0.0,
     val infillPercent: Double = 15.0,
+    /** Prezzo finale di un pezzo deciso a mano (IVA e commissioni comprese); null = calcolato */
+    val unitPrice: Double? = null,
 ) {
     val totalGrams: Double get() = filaments.sumOf { it.grams } + purgeGrams
     val printHours: Double get() = printSeconds / 3600.0
@@ -148,6 +152,8 @@ data class Quote(
     val markupPercent: Double = 50.0,
     /** Se impostato, il ricarico viene calcolato per ottenere esattamente questo utile netto */
     val targetProfit: Double? = null,
+    /** Prezzo finale di tutto il preventivo deciso a mano; ha la precedenza su tutto il resto */
+    val manualPrice: Double? = null,
     val deliveryDays: Int = 3,
     val validityDays: Int = 15,
     val status: QuoteStatus = QuoteStatus.DRAFT,

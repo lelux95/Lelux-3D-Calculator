@@ -12,6 +12,26 @@ data class PurchaseEntry(val filament: Filament, val purchase: Purchase) {
 /** Riepiloghi sullo storico acquisti: solo calcoli, nessuna interfaccia. */
 object PurchaseStats {
 
+    /**
+     * Divide il totale di un ordine tra le sue righe. In proporzione ai kg; se ogni riga ha il prezzo
+     * di listino, in proporzione al listino, cosi' spedizione e sconti pesano su tutte allo stesso modo.
+     */
+    fun splitOrder(total: Double, kg: List<Double>, listPrices: List<Double>): List<Double> =
+        CostEngine.splitCents(total, if (listPrices.isNotEmpty() && listPrices.all { it > 0 }) listPrices else kg)
+
+    /** Elenco per Excel, dal piu' recente. */
+    fun csv(entries: List<PurchaseEntry>): String {
+        fun n(v: Double) = String.format(java.util.Locale.ITALY, "%.2f", v)
+        fun esc(s: String) = "\"" + s.replace("\"", "\"\"") + "\""
+        val sb = StringBuilder("\uFEFFData;Tipo;Marca;Colore;Negozio;Bobine;Kg a bobina;Kg totali;Totale pagato;Prezzo al kg\n")
+        entries.forEach { e ->
+            val p = e.purchase
+            sb.append(listOf(Fmt.day(p.day), esc(e.filament.type), esc(e.filament.brand), esc(e.filament.colorName), esc(p.shop),
+                "${p.spools}", n(p.spoolKg), n(p.totalKg), n(p.totalPaid), n(p.pricePerKg)).joinToString(";")).append('\n')
+        }
+        return sb.toString()
+    }
+
     /** Tutti gli acquisti, dal piu' recente. */
     fun all(filaments: List<Filament>): List<PurchaseEntry> =
         filaments.flatMap { f -> f.purchases.map { PurchaseEntry(f, it) } }.sortedByDescending { it.purchase.day }

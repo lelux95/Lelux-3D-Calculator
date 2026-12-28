@@ -187,6 +187,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         draft.value = draft.value.copy(parts = draft.value.parts.map { if (it.id == id) it.copy(quantity = q.coerceAtLeast(1)) else it })
     }
 
+    fun setUnitPrice(id: String, price: Double?) {
+        draft.value = draft.value.copy(parts = draft.value.parts.map { if (it.id == id) it.copy(unitPrice = price) else it })
+        lastImported.value = lastImported.value.map { if (it.id == id) it.copy(unitPrice = price) else it }
+    }
+
+    fun purchasesCsv(entries: List<com.lelux.calc3d.calc.PurchaseEntry>): File =
+        File(repo.sharedDir, "Acquisti_filamenti.csv").apply { writeText(com.lelux.calc3d.calc.PurchaseStats.csv(entries)) }
+
     fun addFromCatalog(p: Part) {
         val copy = p.copy(id = com.lelux.calc3d.data.newId(), quantity = 1)
         draft.value = draft.value.copy(parts = draft.value.parts + copy)

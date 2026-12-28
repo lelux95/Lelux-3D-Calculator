@@ -80,7 +80,7 @@ fun NumField(
 ) {
     var text by remember { mutableStateOf(fmtNum(value)) }
     LaunchedEffect(value) {
-        if (Fmt.parse(text) != value) text = fmtNum(value)
+        if ((Fmt.parse(text) ?: 0.0) != value) text = fmtNum(value)
     }
     OutlinedTextField(
         value = text,
@@ -217,6 +217,41 @@ fun ConfirmDialog(title: String, text: String, confirm: String = "Conferma", onC
         confirmButton = { TextButton(onClick = { onConfirm(); onDismiss() }) { Text(confirm) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Annulla") } },
     )
+}
+
+/** Prezzo finale di un pezzo scritto a mano; vuoto = lo calcola l'app. */
+@Composable
+fun UnitPriceDialog(name: String, initial: Double?, suggested: Double, profitOf: (Double) -> Double, onSave: (Double?) -> Unit, onDismiss: () -> Unit) {
+    var text by remember { mutableStateOf(initial?.let { fmtNum(it) } ?: "") }
+    val price = Fmt.parse(text)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Prezzo di un pezzo") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(name, fontWeight = FontWeight.SemiBold)
+                TextIn("Prezzo per il cliente (€)", text, { text = it }, placeholder = "Vuoto = calcolato", keyboard = KeyboardType.Decimal)
+                PriceHint(price, suggested, price?.let(profitOf), "a pezzo")
+            }
+        },
+        confirmButton = { TextButton(enabled = text.isBlank() || (price ?: 0.0) > 0, onClick = { onSave(price); onDismiss() }) { Text("Salva") } },
+        dismissButton = {
+            Row {
+                if (initial != null) TextButton(onClick = { onSave(null); onDismiss() }) { Text("Togli prezzo fisso") }
+                TextButton(onClick = onDismiss) { Text("Annulla") }
+            }
+        },
+    )
+}
+
+/** Confronto con il prezzo consigliato e, se serve, avviso di vendita sotto costo. */
+@Composable
+fun PriceHint(price: Double?, suggested: Double, profit: Double?, unit: String = "") {
+    Text("Consigliato con il tuo ricarico abituale: ${Fmt.euro(suggested)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (price != null && profit != null) {
+        if (profit < -0.004) Text("Sotto costo: perdi ${Fmt.euro(-profit)} $unit".trim(), fontWeight = FontWeight.Bold, color = Bad)
+        else Text("Utile ${Fmt.euro(profit)} $unit".trim(), fontWeight = FontWeight.SemiBold, color = Good)
+    }
 }
 
 @Composable

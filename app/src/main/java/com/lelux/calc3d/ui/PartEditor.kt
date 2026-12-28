@@ -149,6 +149,15 @@ fun PartEditor(vm: AppViewModel, initial: Part, isNew: Boolean, onClose: () -> U
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
 
+                    SectionCard("Prezzo di vendita") {
+                        val alone = com.lelux.calc3d.data.Quote(channelId = vm.draft.value.channelId, parts = listOf(p))
+                        var priceText by remember { mutableStateOf(p.unitPrice?.let { Fmt.num(it).replace(".", "") } ?: "") }
+                        TextIn("Prezzo fisso a pezzo (€)", priceText, { t -> priceText = t; p = p.copy(unitPrice = Fmt.parse(t)?.takeIf { it > 0 }) },
+                            placeholder = "Vuoto = calcolato", keyboard = androidx.compose.ui.text.input.KeyboardType.Decimal)
+                        PriceHint(p.unitPrice, CostEngine.suggested(alone, data).unitPrices.firstOrNull() ?: 0.0,
+                            p.unitPrice?.let { CostEngine.unitProfit(p, it, alone, data) }, "a pezzo")
+                    }
+
                     Row(Modifier.fillMaxWidth().clickable { alsoCatalog = !alsoCatalog }, verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = alsoCatalog, onCheckedChange = { alsoCatalog = it })
                         Text("Salva anche nei pezzi salvati")
